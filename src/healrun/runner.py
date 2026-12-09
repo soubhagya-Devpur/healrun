@@ -156,7 +156,7 @@ class Runner:
         artifacts_dir: str | Path = "artifacts",
         log_dir: str | Path = "logs",
         max_heal_attempts: int = 2,
-        max_llm_calls: int = 6,
+        max_llm_calls: int = 12,
         confidence_threshold: float = 0.6,
         use_cache: bool = True,
         llm: LLMClient | None = None,
@@ -180,7 +180,14 @@ class Runner:
             Healer(llm, confidence_threshold=confidence_threshold) if llm is not None else None
         )
 
-    def run(self, workflow: Workflow, page: Page, *, mutation: str | None = None) -> RunResult:
+    def run(
+        self,
+        workflow: Workflow,
+        page: Page,
+        *,
+        mutation: str | None = None,
+        seed: int = 42,
+    ) -> RunResult:
         """Navigate to the workflow base URL and execute steps in order."""
         run_id = uuid.uuid4().hex[:12]
         logger = JsonlLogger(run_id, self.log_dir)
@@ -205,7 +212,7 @@ class Runner:
         failure_class: FailureClass | None = None
 
         for step in workflow.steps:
-            result = self._run_step(page, step, workflow, run_id)
+            result = self._run_step(page, step, workflow, run_id, seed)
             results.append(result)
             if result.status is StepStatus.FAILED:
                 status = RunStatus.FAILED
@@ -237,7 +244,7 @@ class Runner:
         return run
 
     def _run_step(
-        self, page: Page, step: Step, workflow: Workflow, run_id: str
+        self, page: Page, step: Step, workflow: Workflow, run_id: str, seed: int
     ) -> StepResult:
         logger = self._require_logger()
         started = time.perf_counter()
@@ -302,6 +309,7 @@ class Runner:
             step=step,
             failure_class=failure_class,
             exc=failure_exc,
+            seed=seed,
             artifacts_dir=self.artifacts_dir,
         )
         logger.emit(
@@ -358,6 +366,7 @@ class Runner:
                     step=step,
                     failure_class=failure_class,
                     exc=exc,
+                    seed=seed,
                     artifacts_dir=self.artifacts_dir,
                 )
                 continue

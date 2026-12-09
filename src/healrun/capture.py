@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 from pathlib import Path
 from typing import Any
 
@@ -171,8 +172,8 @@ def _unique_selector(page: Page, selectors: list[str]) -> str | None:
     return None
 
 
-def collect_candidates(page: Page) -> list[Candidate]:
-    """Collect every interactive element as a candidate with a verified selector."""
+def collect_candidates(page: Page, *, seed: int = 42) -> list[Candidate]:
+    """Collect candidates in seeded order, with eids matching their final positions."""
     raw = page.evaluate(_COLLECT_JS)
     candidates: list[Candidate] = []
     for element in raw["elements"]:
@@ -190,6 +191,9 @@ def collect_candidates(page: Page) -> list[Candidate]:
                 visible=bool(element["visible"]),
             )
         )
+    random.Random(seed).shuffle(candidates)
+    for eid, candidate in enumerate(candidates):
+        candidate.eid = eid
     return candidates
 
 
@@ -258,6 +262,7 @@ def capture_failure(
     step: Step,
     failure_class: FailureClass,
     exc: BaseException,
+    seed: int = 42,
     artifacts_dir: str | Path = "artifacts",
 ) -> FailureContext:
     """Capture everything the healer and a human need about one failure."""
@@ -270,7 +275,7 @@ def capture_failure(
         screenshot_path = None
 
     raw = page.evaluate(_COLLECT_JS)
-    candidates = collect_candidates(page)
+    candidates = collect_candidates(page, seed=seed)
     snapshot = build_snapshot(
         url=raw["url"],
         title=raw["title"],

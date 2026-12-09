@@ -14,6 +14,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 from pydantic import ValidationError
 
@@ -28,7 +29,7 @@ from .models import (
     RejectedProposal,
 )
 
-PROMPT_VERSION = "healrun-prompt-v1"
+PROMPT_VERSION = "healrun-prompt-v2"
 DEFAULT_CONFIDENCE_THRESHOLD = 0.6
 
 SYSTEM_PROMPT = (
@@ -239,7 +240,7 @@ def _first_unique_selector(page: Page, selectors: list[str]) -> str | None:
         try:
             if page.locator(selector).count() == 1:
                 return selector
-        except Exception:  # invalid selector text: try the next candidate
+        except PlaywrightError:  # invalid selector text: try the next candidate
             continue
     return None
 
@@ -275,8 +276,11 @@ def validate_proposal(
             f"confidence_below_threshold: {proposal.confidence:.2f} < {confidence_threshold:.2f}"
         )
 
-    selector_options = [candidate.selector] if candidate is not None else []
-    selector_options.append(proposal.selector.strip())
+    selector_options = (
+        [candidate.selector]
+        if candidate is not None
+        else [proposal.selector.strip()]
+    )
     selector = _first_unique_selector(page, selector_options)
     if selector is None:
         reasons.append("selector_does_not_resolve_to_exactly_one_element")
@@ -285,8 +289,9 @@ def validate_proposal(
         if not actionable:
             reasons.append(f"element_unusable: {reason}")
 
+    final_selector = selector or selector_options[0]
     failed = request.failed_selector.strip()
-    if any(option and option.strip() == failed for option in selector_options):
+    if final_selector and final_selector.strip() == failed:
         reasons.append("selector_identical_to_failed_selector")
 
     if reasons:

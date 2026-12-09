@@ -17,6 +17,7 @@ from healrun.healer import (
     Healer,
     ProposalParseError,
     ValidationResult,
+    _first_unique_selector,
     build_prompt,
     parse_proposal,
     validate_proposal,
@@ -144,6 +145,65 @@ def test_gate_g_selector_must_differ_from_failed_one(fixture_page: Page) -> None
 
     different = validate(fixture_page, request, proposal(eid=None, selector="#guest"))
     assert different.ok is True
+
+
+def test_gate_g_checks_final_selector_not_raw_selector(fixture_page: Page) -> None:
+    request = make_request(
+        fixture_page,
+        action=Action.CLICK,
+        intent="Press Cancel",
+        failed_selector="#cancel",
+    )
+    eid = eid_for(request.candidates, id="cancel")
+    candidates = [
+        candidate.model_copy(update={"selector": "button#cancel"})
+        if candidate.eid == eid
+        else candidate
+        for candidate in request.candidates
+    ]
+    request = request.model_copy(update={"candidates": candidates})
+
+    result = validate(
+        fixture_page,
+        request,
+        proposal(eid=eid, selector="#cancel"),
+    )
+
+    assert result.ok is True
+    assert result.selector == "button#cancel"
+
+
+def test_eid_uses_candidate_selector_and_ignores_proposal_selector(fixture_page: Page) -> None:
+    request = make_request(fixture_page, action=Action.CLICK, intent="Press Cancel")
+    eid = eid_for(request.candidates, id="cancel")
+    candidates = [
+        candidate.model_copy(update={"selector": "button#cancel"})
+        if candidate.eid == eid
+        else candidate
+        for candidate in request.candidates
+    ]
+    request = request.model_copy(update={"candidates": candidates})
+
+    result = validate(fixture_page, request, proposal(eid=eid, selector="#guest"))
+
+    assert result.ok is True
+    assert result.selector == "button#cancel"
+
+
+def test_first_unique_selector_skips_playwright_errors(fixture_page: Page) -> None:
+    assert _first_unique_selector(fixture_page, ["[", "#cancel"]) == "#cancel"
+
+
+def test_first_unique_selector_does_not_suppress_unexpected_errors(
+    fixture_page: Page, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def raise_runtime_error(self: Page, selector: str) -> None:
+        raise RuntimeError(f"unexpected selector error: {selector}")
+
+    monkeypatch.setattr(type(fixture_page), "locator", raise_runtime_error)
+
+    with pytest.raises(RuntimeError, match="unexpected selector error"):
+        _first_unique_selector(fixture_page, ["#cancel"])
 
 
 def test_no_target_proposal_is_rejected(fixture_page: Page) -> None:

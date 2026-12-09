@@ -184,6 +184,33 @@ def test_screenshot_and_snapshot_are_captured_on_failure(
     assert screenshot.stat().st_size > 0
 
 
+def test_run_seed_controls_candidate_order(
+    tmp_path: Path, browser: Browser
+) -> None:
+    def order_for(seed: int) -> list[tuple[int, str]]:
+        llm = FakeLLMClient([proposal(eid=None, selector="button")])
+        runner = Runner(
+            artifacts_dir=tmp_path / "artifacts",
+            log_dir=tmp_path / "logs",
+            llm=llm,
+            max_heal_attempts=1,
+        )
+        workflow = fixture_workflow([LOGIN_CLICK.model_copy(update={"selector": "#missing"})])
+        context = new_context(browser)
+        page = context.new_page()
+        try:
+            runner.run(workflow, page, seed=seed)
+        finally:
+            context.close()
+        assert llm.requests
+        return [(candidate.eid, candidate.selector) for candidate in llm.requests[0].candidates]
+
+    first = order_for(42)
+    assert first == order_for(42)
+    assert first != order_for(43)
+    assert [eid for eid, _ in first] == list(range(len(first)))
+
+
 @pytest.mark.parametrize("selector", ["[data-test='login-submit']", "#nope"])
 def test_missing_selector_is_not_found(tmp_path: Path, browser: Browser, selector: str) -> None:
     step = LOGIN_CLICK.model_copy(update={"selector": selector})

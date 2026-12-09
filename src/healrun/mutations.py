@@ -233,6 +233,7 @@ _BODIES = {
 }
 
 CONTROL_MUTATION = "none"
+MUTATIONS_VERSION = "v2"
 MUTATION_DESCRIPTIONS = {
     "none": "control: tags ground truth, changes nothing",
     "rename_data_test": "renames/removes data-test attributes",

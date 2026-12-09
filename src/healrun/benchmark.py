@@ -29,7 +29,7 @@ from .models import (
     RunStatus,
     Workflow,
 )
-from .mutations import available_mutations, mutation_script
+from .mutations import MUTATIONS_VERSION, available_mutations, mutation_script
 from .oracle import expected_gt_from_run
 from .runner import Runner, new_context
 from .workflow import load_workflow
@@ -50,7 +50,7 @@ class BenchConfig:
     out_dir: Path = Path("bench/results")
     dry_run: bool = False
     headless: bool = True
-    max_llm_calls: int = 6
+    max_llm_calls: int = 12
     confidence_threshold: float = DEFAULT_CONFIDENCE_THRESHOLD
 
 
@@ -119,7 +119,7 @@ def _run_once(
             confidence_threshold=config.confidence_threshold,
             expected_gt=expected_gt,
         )
-        return runner.run(workflow, page, mutation=mutation)
+        return runner.run(workflow, page, mutation=mutation, seed=seed)
     finally:
         context.close()
 
@@ -176,6 +176,7 @@ def run_benchmark(config: BenchConfig) -> dict[str, object]:
 
     real_llm = _make_client(config) if not config.dry_run else None
     model_name = HeuristicLLMClient.model if real_llm is None else real_llm.model
+    temperature = float(getattr(real_llm, "temperature", 0.0)) if real_llm else 0.0
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=config.headless)
@@ -243,6 +244,7 @@ def run_benchmark(config: BenchConfig) -> dict[str, object]:
         workflow=workflow,
         records=records,
         model_name=str(model_name),
+        temperature=temperature,
         expected_gt=expected_gt,
         started_at=started_at,
         usage=usage,
@@ -258,6 +260,7 @@ def _build_report(
     workflow: Workflow,
     records: list[RunRecord],
     model_name: str,
+    temperature: float,
     expected_gt: dict[str, str],
     started_at: datetime,
     usage: dict[str, int] | None,
@@ -271,7 +274,9 @@ def _build_report(
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "started_at": started_at.isoformat(timespec="seconds"),
         "prompt_version": PROMPT_VERSION,
+        "mutations_version": MUTATIONS_VERSION,
         "model": model_name,
+        "temperature": temperature,
         "dry_run": config.dry_run,
         "seed": config.seed,
         "runs_per_mutation": config.runs,

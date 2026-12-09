@@ -60,7 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument(
         "--confidence-threshold", type=float, default=DEFAULT_CONFIDENCE_THRESHOLD
     )
-    run_parser.add_argument("--max-llm-calls", type=int, default=6)
+    run_parser.add_argument("--max-llm-calls", type=int, default=12)
 
     bench_parser = subparsers.add_parser(
         "bench", help="benchmark mutations with and without healing"
@@ -85,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench_parser.add_argument(
         "--confidence-threshold", type=float, default=DEFAULT_CONFIDENCE_THRESHOLD
     )
-    bench_parser.add_argument("--max-llm-calls", type=int, default=6)
+    bench_parser.add_argument("--max-llm-calls", type=int, default=12)
     return parser
 
 
@@ -191,7 +191,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         context = new_context(browser, init_scripts)
         page = context.new_page()
         try:
-            run = runner.run(workflow, page, mutation=args.mutation)
+            run = runner.run(workflow, page, mutation=args.mutation, seed=args.seed)
         finally:
             context.close()
             browser.close()
@@ -217,7 +217,7 @@ def _golden_ground_truth(
             artifacts_dir=args.artifacts_dir,
             log_dir=args.log_dir,
             use_cache=False,
-        ).run(workflow, page)
+        ).run(workflow, page, seed=args.seed)
     finally:
         context.close()
     if golden.status.value != "passed":

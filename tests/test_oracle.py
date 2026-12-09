@@ -62,6 +62,22 @@ def test_ground_truth_never_reaches_the_snapshot(page: Page) -> None:
     assert all("data-gt" not in candidate.attrs for candidate in candidates)
 
 
+def test_candidate_order_is_deterministic_for_seed(page: Page) -> None:
+    page.goto(fixture_url("app.html"))
+
+    first = collect_candidates(page, seed=42)
+    repeat = collect_candidates(page, seed=42)
+    different_seed = collect_candidates(page, seed=43)
+    first_order = [candidate.selector for candidate in first]
+
+    assert first_order == [candidate.selector for candidate in repeat]
+    assert first_order != [candidate.selector for candidate in different_seed]
+    assert [candidate.eid for candidate in first] == list(range(len(first)))
+    assert {candidate.selector for candidate in first} == {
+        candidate.selector for candidate in different_seed
+    }
+
+
 def test_classify_heal() -> None:
     assert classify_heal("login-button", "login-button") is HealCorrectness.CORRECT
     assert classify_heal("login-button", "cancel") is HealCorrectness.WRONG_ELEMENT
