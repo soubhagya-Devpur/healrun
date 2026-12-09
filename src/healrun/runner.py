@@ -36,7 +36,7 @@ from .models import (
     StepStatus,
     Workflow,
 )
-from .oracle import classify_heal, detect_silent_pass, read_gt
+from .oracle import classify_heal, detect_silent_pass, read_decoy_class, read_gt
 
 DEFAULT_VIEWPORT = {"width": 1280, "height": 800}
 NAVIGATION_TIMEOUT_MS = 20_000
@@ -352,6 +352,7 @@ class Runner:
 
             event = outcome.event
             event.actual_gt = read_gt(page, event.healed_selector)
+            event.decoy_class = read_decoy_class(page, event.healed_selector)
             try:
                 execute_step(page, step, event.healed_selector)
             except Exception as exc:
@@ -391,6 +392,7 @@ class Runner:
                 reason=f"correctness={event.correctness.value}",
                 source=event.source.value,
                 rejected=len(rejections),
+                decoy_class=event.decoy_class.value if event.decoy_class else None,
             )
             return self._finish_step(
                 step,
@@ -439,6 +441,7 @@ class Runner:
         )
         event.expected_gt = self.expected_gt.get(step.id)
         event.actual_gt = read_gt(page, selector)
+        event.decoy_class = read_decoy_class(page, selector)
         event.correctness = classify_heal(event.expected_gt, event.actual_gt)
         return event
 

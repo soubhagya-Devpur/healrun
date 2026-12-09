@@ -8,9 +8,10 @@ element or merely a working-looking one.
 
 from __future__ import annotations
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
 
-from .models import HealCorrectness, RunResult, RunStatus
+from .models import DecoyClass, HealCorrectness, RunResult, RunStatus
 
 
 def read_gt(page: Page, selector: str) -> str | None:
@@ -21,6 +22,18 @@ def read_gt(page: Page, selector: str) -> str | None:
             return None
         return locator.get_attribute("data-gt")
     except Exception:  # an unreadable element is unknown, never "correct"
+        return None
+
+
+def read_decoy_class(page: Page, selector: str) -> DecoyClass | None:
+    """Read the hidden class marker from a uniquely resolved decoy element."""
+    locator = page.locator(selector)
+    try:
+        if locator.count() != 1:
+            return None
+        value = locator.get_attribute("data-hr-decoy-class")
+        return DecoyClass(value) if value is not None else None
+    except PlaywrightError:
         return None
 
 

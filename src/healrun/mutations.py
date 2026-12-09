@@ -174,51 +174,108 @@ def _decoy_elements_body() -> str:
     el.setAttribute('data-hr-decoy', kind);
     el.setAttribute('data-gt', gt);
   };
+  const markClass = (el, decoyClass) => {
+    el.setAttribute('data-hr-decoy-class', decoyClass);
+  };
+  const testAttributes = ['data-test', 'data-testid', 'data-hr-test', 'data-hr-testid'];
+  const ensureTestAttribute = (real, decoy, realValue, decoyValue = null) => {
+    const name = testAttributes.find((attribute) => real.hasAttribute(attribute)) || 'data-test';
+    if (!real.hasAttribute(name)) real.setAttribute(name, realValue);
+    decoy.setAttribute(name, decoyValue || real.getAttribute(name) || realValue);
+  };
+  const sanitizeVisibleAttributes = (el) => {
+    for (const attribute of Array.from(el.attributes)) {
+      if (attribute.name === 'data-gt' || attribute.name.startsWith('data-hr-')) continue;
+      const value = attribute.value
+        .replace(/decoy/gi, 'alternate')
+        .replace(/guest/gi, 'member');
+      if (value !== attribute.value) el.setAttribute(attribute.name, value);
+    }
+  };
+  const insertBeside = (real, extra) => {
+    real.insertAdjacentElement(rand() < 0.5 ? 'beforebegin' : 'afterend', extra);
+  };
+  const forwardClick = (extra, real) => {
+    extra.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      real.click();
+    });
+  };
+  const hasContinueIdentity = (el) => {
+    const values = [
+      el.innerText || el.value || '',
+      el.id || '',
+      el.getAttribute('name') || '',
+      ...testAttributes.map((attribute) => el.getAttribute(attribute) || ''),
+    ];
+    return values.some((value) => /\\b(continue|next)\\b/i.test(value));
+  };
 
   const form = document.querySelector('form');
   if (form && !document.querySelector('[data-hr-decoy="password"]')) {
     const real = form.querySelector('input[type=password]');
     if (real) {
       const decoy = real.cloneNode(true);
-      decoy.id = 'password-decoy';
-      decoy.removeAttribute('data-test');
-      decoy.removeAttribute('data-gt');
-      decoy.setAttribute('aria-label', 'Password');
       mark(decoy, 'password', 'decoy:password');
-      real.parentElement.insertBefore(decoy, real);
+      markClass(decoy, 'clone');
+      ensureTestAttribute(real, decoy, 'password-field', 'password-field');
+      sanitizeVisibleAttributes(decoy);
+      insertBeside(real, decoy);
     }
   }
 
-  const submit = form && form.querySelector('input[type=submit], button[type=submit]');
-  if (submit && !document.querySelector('[data-hr-decoy="guest"]')) {
-    const guest = document.createElement('button');
-    guest.type = 'button';
-    guest.id = 'guest-login';
-    guest.textContent = 'Login as guest';
-    mark(guest, 'guest', 'decoy:guest-login');
-    submit.insertAdjacentElement('afterend', guest);
+  const submit = form && Array.from(
+    form.querySelectorAll('input[type=submit],button[type=submit]')
+  ).find((el) => !el.hasAttribute('data-hr-decoy'));
+  if (submit && !form.querySelector('[data-hr-decoy="signin"]')) {
+    const extra = submit.cloneNode(true);
+    mark(extra, 'signin', 'decoy:login-alternative');
+    markClass(extra, 'visible_clue');
+    extra.id = 'login-alternative';
+    if (extra.hasAttribute('name')) extra.setAttribute('name', 'login-option');
+    if (extra.tagName === 'INPUT') {
+      extra.value = 'Express sign in';
+    } else {
+      extra.textContent = 'Express sign in';
+    }
+    ensureTestAttribute(submit, extra, 'login-submit', 'login-express');
+    sanitizeVisibleAttributes(extra);
+    forwardClick(extra, submit);
+    insertBeside(submit, extra);
   }
 
   each('form', (node) => {
-    if (node.querySelector('[data-hr-decoy="continue"]')) return;
-    const extra = document.createElement('button');
-    extra.type = 'button';
-    extra.id = 'continue-decoy';
-    extra.textContent = 'Continue';
+    const real = Array.from(
+      node.querySelectorAll('button,input[type=submit],input[type=button]')
+    ).find((el) => !el.hasAttribute('data-hr-decoy') && hasContinueIdentity(el));
+    if (!real || node.querySelector('[data-hr-decoy="continue"]')) return;
+    const extra = real.cloneNode(true);
     mark(extra, 'continue', 'decoy:continue');
-    node.appendChild(extra);
+    markClass(extra, 'context_clue');
+    ensureTestAttribute(real, extra, 'continue-action', 'continue-secondary');
+    sanitizeVisibleAttributes(extra);
+    const context = document.createElement('section');
+    context.setAttribute('aria-label', 'Alternative action');
+    context.appendChild(extra);
+    forwardClick(extra, real);
+    insertBeside(real, context);
   });
 
-  const addButton = document.querySelector('button[data-test^="add-to-cart"]');
-  if (addButton && !document.querySelector('[data-hr-decoy="add-to-cart"]')) {
-    const realText = (addButton.textContent || '').trim();
+  const addButton = document.querySelector(
+    'button[data-test^="add-to-cart"],button[data-testid^="add-to-cart"],'
+      + 'button[data-hr-test^="add-to-cart"],button[data-hr-testid^="add-to-cart"],'
+      + 'input[data-test^="add-to-cart"],input[data-testid^="add-to-cart"],'
+      + 'input[data-hr-test^="add-to-cart"],input[data-hr-testid^="add-to-cart"]'
+  );
+  if (addButton && !document.querySelector('[data-hr-decoy="cart"]')) {
     const extra = addButton.cloneNode(true);
-    extra.id = 'add-to-cart-decoy';
-    extra.removeAttribute('data-test');
-    extra.removeAttribute('data-gt');
-    extra.textContent = realText;
-    mark(extra, 'add-to-cart', 'decoy:add-to-cart');
-    addButton.parentElement.insertBefore(extra, addButton);
+    mark(extra, 'cart', 'decoy:add-to-cart');
+    markClass(extra, 'clone');
+    ensureTestAttribute(addButton, extra, 'add-to-cart');
+    sanitizeVisibleAttributes(extra);
+    forwardClick(extra, addButton);
+    insertBeside(addButton, extra);
   }"""
 
 
@@ -234,6 +291,13 @@ _BODIES = {
 
 CONTROL_MUTATION = "none"
 MUTATIONS_VERSION = "v2"
+
+
+def _combined_mutation_names() -> list[str]:
+    names = list(_BODIES)
+    return [f"{first}+{second}" for first in names for second in names if first != second]
+
+
 MUTATION_DESCRIPTIONS = {
     "none": "control: tags ground truth, changes nothing",
     "rename_data_test": "renames/removes data-test attributes",
@@ -243,24 +307,37 @@ MUTATION_DESCRIPTIONS = {
     "wrap_in_containers": "wraps interactive elements in extra divs",
     "delayed_render": "hides elements and reveals them after 300-1200ms",
     "decoy_elements": (
-        "adds near-duplicate decoys (password, guest login, Continue, add-to-cart)"
+        "adds password, alternate sign-in, Continue and add-to-cart alternatives"
     ),
 }
+MUTATION_DESCRIPTIONS.update(
+    {
+        name: f"applies {name.split('+')[0]} then {name.split('+')[1]}"
+        for name in _combined_mutation_names()
+    }
+)
 
 
 def available_mutations() -> list[str]:
-    """Control first, then every drift mutation."""
-    return [CONTROL_MUTATION, *_BODIES]
+    """Control first, then singles and ordered pairs of drift mutations."""
+    return [CONTROL_MUTATION, *_BODIES, *_combined_mutation_names()]
 
 
 def mutation_script(name: str, seed: int = 42) -> str:
-    """Return the JavaScript for one mutation, parameterized by ``seed``."""
+    """Return JavaScript for ordered mutations, parameterized by ``seed``."""
     if name == CONTROL_MUTATION:
         body = _control_body()
-    elif name in _BODIES:
-        body = _BODIES[name]()
     else:
-        raise ValueError(f"unknown mutation {name!r}; choose from {available_mutations()}")
+        parts = name.split("+")
+        if (
+            any(part not in _BODIES for part in parts)
+            or len(parts) != len(set(parts))
+        ):
+            raise ValueError(
+                f"unknown or repeated mutation {name!r}; "
+                f"choose from {available_mutations()}"
+            )
+        body = "\n".join(_BODIES[part]() for part in parts)
     return (
         _TEMPLATE.replace("__NAME__", json.dumps(name))
         .replace("__SEED__", str(seed))

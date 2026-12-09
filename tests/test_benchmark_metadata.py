@@ -42,14 +42,21 @@ def test_results_json_records_versions_model_and_temperature(tmp_path: Path) -> 
         healed_success=True,
         healed_failure_class=None,
         healed_ms=0.0,
-        heals=0,
-        correct_heals=0,
+        heals=1,
+        correct_heals=1,
         wrong_element_heals=0,
         unknown_heals=0,
         silent_pass=False,
         rejected_proposals=0,
         llm_calls=0,
         llm_latency_ms=0.0,
+        heal_decoy_classes=[
+            {
+                "step_id": "click",
+                "decoy_class": "clone",
+                "correctness": "correct",
+            }
+        ],
     )
     report = _build_report(
         config=config,
@@ -70,3 +77,6 @@ def test_results_json_records_versions_model_and_temperature(tmp_path: Path) -> 
     assert results["mutations_version"] == MUTATIONS_VERSION == "v2"
     assert results["model"] == "test-model"
     assert results["temperature"] == 0.25
+    assert results["mutations"][0]["heal_decoy_classes"][0]["decoy_class"] == "clone"
+    assert results["decoy_class_results"]["clone"]["correct_heals"] == 1
+    assert "not evidence of skill" in (tmp_path / "results.md").read_text(encoding="utf-8")

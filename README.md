@@ -135,7 +135,8 @@ All mutations are injected as init scripts, so they work before the DOM exists
 and re-apply through a `MutationObserver` when a framework re-renders content.
 Every touched element is tagged with `data-gt`, derived from its original
 identity (`data-test`, then `id`, then `name`, then tag/text). `data-gt` is never
-included in a snapshot and never shown to the model.
+included in a snapshot and never shown to the model. The same applies to
+`data-hr-*` mutation metadata.
 
 | Mutation | What it does |
 |---|---|
@@ -146,7 +147,16 @@ included in a snapshot and never shown to the model.
 | `reorder_fields` | reverses sibling form inputs |
 | `wrap_in_containers` | wraps control containers in extra divs |
 | `delayed_render` | hides elements and reveals them after 300–1200 ms |
-| `decoy_elements` | adds near-duplicate decoys: a second password field, a guest-login button, an extra Continue, a duplicate add-to-cart |
+| `decoy_elements` | adds a password clone, a visibly different sign-in, a context-shifted Continue, and an indistinguishable add-to-cart clone; Continue and add-to-cart clicks forward to their real elements |
+
+Combined mutation names use `mutation_a+mutation_b`; bodies run in that order
+after ground truth is tagged. `available_mutations()` includes the ordered
+pairwise combinations.
+
+Each decoy has a hidden `data-hr-decoy-class`: `visible_clue` (different text),
+`context_clue` (different context), or `clone` (indistinguishable). Heal events
+and `results.json` record the selected class, and the report breaks results out
+by class. A correct pick on a `clone` is not evidence of skill.
 
 Notes on two of them, both learned by running them:
 
@@ -167,6 +177,10 @@ each step actually used. After a heal is retried successfully, the runner reads
 - `CORRECT` — the intended element;
 - `WRONG_ELEMENT` — a different element;
 - `UNKNOWN` — no ground truth (e.g. untagged node, ambiguous read).
+
+Heal events also record a decoy's hidden class, if selected. The benchmark
+reports heal outcomes by class; a correct pick on a `clone` is not evidence of
+skill because the candidates are indistinguishable.
 
 `RunResult.silent_pass` is true when the workflow reached its final assertion
 while a heal was classified `WRONG_ELEMENT`. That count is the headline metric.
@@ -216,7 +230,9 @@ Success rates show the point estimate with a 95% Wilson interval in brackets. LL
 | ASSERTION_FAILED | 0 | 20 |
 | OTHER | 0 | 0 |
 
-Measured on 2026-12-08 with `healrun bench --mutations all --runs 20 --seed 42 --out bench/results/ --dry-run`:
+Historical v1 results measured on 2026-12-08 with
+`healrun bench --mutations all --runs 20 --seed 42 --out bench/results/ --dry-run`
+predate the v2 mutation and per-class reporting changes:
 160 baseline/healed pairs (20 per mutation, seeds 42-61) and 180 proposer calls. The
 proposer was the offline stand-in `fake:heuristic-token-overlap-v2`, not a language
 model (no `GROQ_API_KEY` was available); see Limitations before quoting the healed
@@ -231,7 +247,7 @@ What the numbers say:
   all 40 attempts and the oracle judged all 40 correct, so both mutations went from 0%
   to 100%.
 - `rename_data_test` broke eight steps. Every applied heal was correct (120/120 across
-  the grid), but each run exhausted the six-call budget after six heals and then failed
+  the grid), but each run exhausted the then-default six-call budget after six heals and then failed
   at `postal_code`. Its 0% healed success is a budget result, not a wrong-heal result.
 - `decoy_elements` is the headline: all 20 runs healed onto the decoy password field.
   The oracle flagged all 20 as `WRONG_ELEMENT`; every run then failed the inventory
@@ -290,9 +306,9 @@ per-step errors), not hypotheticals.
   Llama on Groq. Baseline columns, failure classes, oracle verdicts and run
   counts are real measurements against the live site. Do not read the healed
   percentages as model quality; run the same command without `--dry-run` and a
-  key to measure that. Prompt version (`healrun-prompt-v1`) and model string are
-  stored in `results.json`; any prompt change requires bumping `PROMPT_VERSION`
-  and re-running everything.
+  key to measure that. Current results store prompt version
+  (`healrun-prompt-v2`), mutation version, model, and temperature in
+  `results.json`; any prompt change requires bumping `PROMPT_VERSION`.
 - **Small N.** Few runs per mutation give wide Wilson intervals; the table shows
   them rather than hiding them. At 20 runs, a 0% or 100% rate still has a wide
   interval.

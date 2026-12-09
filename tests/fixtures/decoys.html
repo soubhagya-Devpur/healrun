@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mutation fixture</title>
+  </head>
+  <body>
+    <form id="checkout-form">
+      <input id="password-field" name="password" type="password"
+             data-test="password-field" placeholder="Password" aria-label="Password" />
+      <input id="login-submit" type="submit" data-test="login-submit" value="Login" />
+      <button id="continue-action" type="button" data-test="continue-action">
+        Continue
+      </button>
+    </form>
+    <button id="add-to-cart-item" type="button" data-test="add-to-cart-item">
+      Add to cart
+    </button>
+    <output id="continue-count">0</output>
+    <output id="cart-count">0</output>
+    <script>
+      window.healrunActions = { continue: 0, cart: 0 };
+      document.querySelector("#continue-action").addEventListener("click", () => {
+        window.healrunActions.continue += 1;
+        document.querySelector("#continue-count").textContent =
+          String(window.healrunActions.continue);
+      });
+      document.querySelector("#add-to-cart-item").addEventListener("click", () => {
+        window.healrunActions.cart += 1;
+        document.querySelector("#cart-count").textContent =
+          String(window.healrunActions.cart);
+      });
+    </script>
+  </body>
+</html>

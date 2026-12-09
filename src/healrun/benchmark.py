@@ -22,6 +22,7 @@ from playwright.sync_api import Browser, sync_playwright
 from .healer import DEFAULT_CONFIDENCE_THRESHOLD, PROMPT_VERSION
 from .llm import GroqClient, HeuristicLLMClient, LLMClient
 from .models import (
+    DecoyClass,
     FailureClass,
     HealCorrectness,
     HealEvent,
@@ -73,6 +74,7 @@ class RunRecord:
     rejected_proposals: int
     llm_calls: int
     llm_latency_ms: float
+    heal_decoy_classes: list[dict[str, str | None]] = field(default_factory=list)
 
 
 def wilson_interval(successes: int, total: int, z: float = 1.96) -> tuple[float, float]:
@@ -226,6 +228,16 @@ def run_benchmark(config: BenchConfig) -> dict[str, object]:
                         ),
                         llm_calls=healed.llm_calls,
                         llm_latency_ms=healed.llm_latency_ms,
+                        heal_decoy_classes=[
+                            {
+                                "step_id": heal.step_id,
+                                "decoy_class": (
+                                    heal.decoy_class.value if heal.decoy_class else None
+                                ),
+                                "correctness": heal.correctness.value,
+                            }
+                            for heal in healed.heals
+                        ],
                     )
                     records.append(record)
                     print(
@@ -291,6 +303,7 @@ def _build_report(
         "summaries": summaries,
         "totals": totals,
         "failure_taxonomy": _failure_taxonomy(records),
+        "decoy_class_results": _decoy_class_summaries(records),
         "mutations": [asdict(record) for record in records],
     }
 
@@ -313,8 +326,43 @@ def _summary(records: list[RunRecord], mutation: str) -> dict[str, object]:
         "silent_passes": sum(1 for record in subset if record.silent_pass),
         "rejected_proposals": sum(record.rejected_proposals for record in subset),
         "llm_calls": sum(record.llm_calls for record in subset),
+        "decoy_class_results": _decoy_class_summaries(subset),
         "avg_added_latency_s": round(mean(added) / 1000, 3) if added else 0.0,
     }
+
+
+def _decoy_class_summaries(records: list[RunRecord]) -> dict[str, dict[str, int]]:
+    summaries: dict[str, dict[str, int]] = {}
+    for decoy_class in DecoyClass:
+        events = [
+            (record, event)
+            for record in records
+            for event in record.heal_decoy_classes
+            if event["decoy_class"] == decoy_class.value
+        ]
+        summaries[decoy_class.value] = {
+            "heals": len(events),
+            "correct_heals": sum(
+                1 for _, event in events if event["correctness"] == "correct"
+            ),
+            "wrong_element_heals": sum(
+                1 for _, event in events if event["correctness"] == "wrong_element"
+            ),
+            "unknown_heals": sum(
+                1 for _, event in events if event["correctness"] == "unknown"
+            ),
+            "silent_passes": sum(
+                1
+                for record in records
+                if record.silent_pass
+                and any(
+                    event["decoy_class"] == decoy_class.value
+                    and event["correctness"] == "wrong_element"
+                    for event in record.heal_decoy_classes
+                )
+            ),
+        }
+    return summaries
 
 
 def _totals(records: list[RunRecord]) -> dict[str, object]:
@@ -333,6 +381,7 @@ def _totals(records: list[RunRecord]) -> dict[str, object]:
         "silent_passes": sum(1 for record in records if record.silent_pass),
         "rejected_proposals": sum(record.rejected_proposals for record in records),
         "llm_calls": sum(record.llm_calls for record in records),
+        "decoy_class_results": _decoy_class_summaries(records),
         "avg_added_latency_s": round(mean(added) / 1000, 3) if added else 0.0,
     }
 
@@ -366,8 +415,9 @@ def render_markdown(report: dict[str, object]) -> str:
     summaries = report["summaries"]
     totals = report["totals"]
     taxonomy = report["failure_taxonomy"]
+    class_results = report["decoy_class_results"]
     assert isinstance(summaries, list) and isinstance(totals, dict)
-    assert isinstance(taxonomy, dict)
+    assert isinstance(taxonomy, dict) and isinstance(class_results, dict)
 
     dry_run = bool(report["dry_run"])
     seed = int(report["seed"])
@@ -452,7 +502,25 @@ def render_markdown(report: dict[str, object]) -> str:
         lines.append(
             f"| {failure_class} | {counts} | {taxonomy['healed'][failure_class]} |"
         )
-    lines.append("")
+    lines += [
+        "",
+        "## Results by decoy class",
+        "",
+        "| Decoy class | Heals | Correct | Wrong element | Unknown | Silent passes |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+    for decoy_class, counts in class_results.items():
+        lines.append(
+            f"| {decoy_class} | {counts['heals']} | {counts['correct_heals']} "
+            f"| {counts['wrong_element_heals']} | {counts['unknown_heals']} "
+            f"| {counts['silent_passes']} |"
+        )
+    lines += [
+        "",
+        "> A correct pick on a `clone` is not evidence of skill; clones are",
+        "> indistinguishable by design.",
+        "",
+    ]
     return "\n".join(lines)
 
 

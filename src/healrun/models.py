@@ -71,6 +71,14 @@ class HealCorrectness(StrEnum):
     UNKNOWN = "unknown"
 
 
+class DecoyClass(StrEnum):
+    """How distinguishable a selected decoy is from its real counterpart."""
+
+    VISIBLE_CLUE = "visible_clue"
+    CONTEXT_CLUE = "context_clue"
+    CLONE = "clone"
+
+
 class Step(BaseModel):
     """One step of a workflow as written in YAML."""
 
@@ -214,6 +222,7 @@ class HealEvent(BaseModel):
     correctness: HealCorrectness = HealCorrectness.UNKNOWN
     expected_gt: str | None = None
     actual_gt: str | None = None
+    decoy_class: DecoyClass | None = None
 
 
 class StepResult(BaseModel):
