@@ -1,0 +1,88 @@
+name: saucedemo_checkout
+base_url: https://www.saucedemo.com
+steps:
+  - id: login_username
+    intent: "Enter the username 'standard_user' in the username field on the login page"
+    action: fill
+    selector: "#user-name"
+    value: "standard_user"
+
+  - id: login_password
+    intent: "Enter the password 'secret_sauce' in the password field on the login page"
+    action: fill
+    selector: "input[name='password']"
+    value: "secret_sauce"
+
+  - id: login_submit
+    intent: "Press the Login button to sign in"
+    action: click
+    selector: "[data-test='login-button']"
+
+  - id: expect_inventory
+    intent: "The product inventory list is shown after signing in"
+    action: expect_url_contains
+    selector: "body"
+    value: "inventory.html"
+
+  - id: add_first_product
+    intent: "Add the first product, the Sauce Labs Backpack, to the shopping cart"
+    action: click
+    selector: "[data-test='add-to-cart-sauce-labs-backpack']"
+
+  - id: open_cart
+    intent: "Open the shopping cart by clicking the cart icon in the page header"
+    action: click
+    selector: "[data-test='shopping-cart-link']"
+
+  - id: expect_cart
+    intent: "The shopping cart page is shown"
+    action: expect_url_contains
+    selector: "body"
+    value: "cart.html"
+
+  - id: checkout
+    intent: "Start checkout by pressing the Checkout button"
+    action: click
+    selector: "[data-test='checkout']"
+
+  - id: first_name
+    intent: "Enter the customer's first name 'Ada' in the First Name field"
+    action: fill
+    selector: "[data-test='firstName']"
+    value: "Ada"
+
+  - id: last_name
+    intent: "Enter the customer's last name 'Lovelace' in the Last Name field"
+    action: fill
+    selector: "[data-test='lastName']"
+    value: "Lovelace"
+
+  - id: postal_code
+    intent: "Enter the postal code '12345' in the Zip/Postal Code field"
+    action: fill
+    selector: "[data-test='postalCode']"
+    value: "12345"
+
+  - id: continue
+    intent: "Press the Continue button to go to the checkout overview"
+    action: click
+    selector: "input[value='Continue']"
+
+  - id: expect_overview
+    intent: "The checkout overview page with the order total is shown"
+    action: expect_url_contains
+    selector: "body"
+    value: "checkout-step-two.html"
+
+  - id: finish
+    intent: "Place the order by pressing the Finish button"
+    action: click
+    selector: "[data-test='finish']"
+
+  - id: expect_thanks
+    intent: "The order confirmation page thanks the customer for their order"
+    action: expect_text
+    # The assertion targets stable markup, not a data-test hook: assertions are
+    # never healed, so this line must not depend on a drifted attribute.
+    selector: "h2.complete-header"
+    value: "Thank you for your order"

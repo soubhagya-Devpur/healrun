@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Healrun fixture - sign in</title>
+  </head>
+  <body>
+    <h1>Sign in</h1>
+    <form id="login-form" action="app2.html" method="get">
+      <div class="form_group">
+        <input id="user-name" name="user-name" type="text" data-test="username"
+               placeholder="Username" aria-label="Username" data-gt="username" />
+      </div>
+      <div class="form_group">
+        <input id="password" name="password" type="password" data-test="password"
+               placeholder="Password" aria-label="Password" data-gt="password" />
+      </div>
+      <input id="login-button" type="submit" data-test="login-button"
+             value="Login" data-gt="login-button" />
+    </form>
+    <button id="cancel" type="button" data-gt="cancel">Cancel</button>
+    <button id="guest" type="button" data-gt="guest">Login as guest</button>
+    <button id="disabled-button" type="button" disabled data-gt="disabled">Disabled action</button>
+    <div style="display: none">
+      <button id="hidden-button" type="button" data-gt="hidden">Hidden action</button>
+    </div>
+    <select id="sort" data-test="sort" data-gt="sort">
+      <option value="az">Name (A to Z)</option>
+      <option value="za">Name (Z to A)</option>
+    </select>
+    <textarea id="notes" placeholder="Notes" data-gt="notes"></textarea>
+    <a id="help-link" href="#help" data-gt="help">Help</a>
+    <div data-test="status" data-gt="status">Start page</div>
+  </body>
+</html>

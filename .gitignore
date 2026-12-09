@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.egg-info/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+.env
+
+artifacts/
+logs/
+
+# Benchmark output is reproducible; only the committed sample is tracked.
+bench/results/*
+!bench/results/sample-results.json
+!bench/results/sample-results.md
+.sysroot/
+
+.healrun-cache.json

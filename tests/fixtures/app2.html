@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Healrun fixture - checkout</title>
+  </head>
+  <body>
+    <h1>Checkout</h1>
+    <form action="app3.html" method="get">
+      <div class="form_group">
+        <input id="firstName" name="firstName" type="text" data-test="firstName"
+               placeholder="First Name" aria-label="First Name" data-gt="first-name" />
+      </div>
+      <div class="form_group">
+        <input id="lastName" name="lastName" type="text" data-test="lastName"
+               placeholder="Last Name" aria-label="Last Name" data-gt="last-name" />
+      </div>
+      <div class="form_group">
+        <input id="postalCode" name="postalCode" type="text" data-test="postalCode"
+               placeholder="Zip/Postal Code" aria-label="Zip/Postal Code" data-gt="postal-code" />
+      </div>
+      <input id="continue" type="submit" data-test="continue" value="Continue" data-gt="continue" />
+    </form>
+    <div data-test="done" data-gt="done">Thank you for your order</div>
+  </body>
+</html>
